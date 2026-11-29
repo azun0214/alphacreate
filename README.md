@@ -12,6 +12,9 @@
 - **LINE 表情貼解析度轉換（`--res180`）**：
   - 一般 PNG 縮放為 `180x180px`（Lanczos 高品質縮放）。
   - 檔名為 `Tab.png`（不分大小寫）時，自動縮放為 `74x74px` 並於左右各補 `11px` 透明邊界成為 `96x74px`。
+- **LINE 貼圖解析度轉換（`--res320`，與 `--res180` 互斥）**：
+  - 一般 PNG 縮放為 `300x300px`，並於上下左右各補 `10px` 透明邊界成為 `320x320px`。
+  - 檔名為 `Tab.png`（不分大小寫）時，產出 `96x74px`（`74x74px`＋左右各 `11px` 透明），並同時利用去背後的 `Tab` 原圖另存 `240x240px` 的 `Main.png`。
 
 ## 安裝相依套件
 
@@ -25,8 +28,11 @@ pip3 install -r requirements.txt
 # 基本用法：輸出 <原檔名>_transparent.png 於同一資料夾
 python3 black_to_transparent.py /path/to/png_folder
 
-# 貼紙去背常用組合（清除封閉空洞 + 去黑邊柔化 + 轉 180x180 / Tab.png 96x74）
+# LINE 表情貼常用組合（清除封閉空洞 + 去黑邊柔化 + 轉 180x180 / Tab.png 96x74）
 python3 black_to_transparent.py /path/to/png_folder --fill-holes --defringe --res180
+
+# LINE 貼圖常用組合（轉 320x320(300+10px) / Tab.png 96x74 + Main.png 240x240）
+python3 black_to_transparent.py /path/to/png_folder --fill-holes --defringe --res320
 
 # 搭配邊緣內縮 1px 與自訂黑色容許值
 python3 black_to_transparent.py /path/to/png_folder --threshold 20 --fill-holes --erode 1 --defringe --res180
@@ -47,7 +53,8 @@ python3 black_to_transparent.py /path/to/png_folder --overwrite -r
 | `--erode` | `0` | 去背後沿透明交界處往內收縮的像素數 |
 | `--defringe` | 關閉 | 啟用邊緣去黑邊柔化（預設寬度 2px） |
 | `--defringe-radius` | `2` | 自訂去黑邊柔化寬度（像素） |
-| `--res180` | 關閉 | 縮放為 `180x180px`（`Tab.png` 轉為 `96x74px`） |
+| `--res180` | 關閉 | 縮放為 `180x180px`（`Tab.png` 轉為 `96x74px`；不可與 `--res320` 併用） |
+| `--res320` | 關閉 | 縮為 `300x300px`＋四周各 `10px` 透明＝`320x320px`（`Tab.png` 轉 `96x74px` 並另存 `240x240px` `Main.png`；不可與 `--res180` 併用） |
 | `-s, --suffix` | `_transparent` | 輸出檔名後綴 |
 | `--overwrite` | 關閉 | 直接覆蓋原始 PNG |
 | `-r, --recursive` | 關閉 | 遞迴處理子資料夾 |

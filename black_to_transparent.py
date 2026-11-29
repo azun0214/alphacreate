@@ -5,6 +5,7 @@
     python3 black_to_transparent.py <資料夾路徑>
     python3 black_to_transparent.py ./images --threshold 20 --defringe
     python3 black_to_transparent.py ./images --fill-holes --defringe --res180
+    python3 black_to_transparent.py ./images --fill-holes --defringe --res320
     python3 black_to_transparent.py ./images --erode 1 --res180
     python3 black_to_transparent.py ./images --overwrite
 """
@@ -680,10 +681,12 @@ def collect_png_files(
     recursive: bool,
     suffix: str,
     overwrite: bool,
+    resize_mode: str | None = None,
 ) -> list[Path]:
     """收集資料夾內所有待處理的 PNG 檔案，並跳過先前產生的輸出檔。"""
     iterator = folder.rglob("*") if recursive else folder.iterdir()
-    files: list[Path] = []
+    raw_files: list[Path] = []
+    tab_dirs: set[Path] = set()
     for path in sorted(iterator):
         if not path.is_file():
             continue
@@ -691,14 +694,30 @@ def collect_png_files(
             continue
         if not overwrite and suffix and path.stem.endswith(suffix):
             continue
-        files.append(path)
-    return files
+        raw_files.append(path)
+        if path.name.lower() == "tab.png":
+            tab_dirs.add(path.parent)
+
+    if resize_mode == "res320" and tab_dirs:
+        return [
+            p
+            for p in raw_files
+            if not (p.name.lower() == "main.png" and p.parent in tab_dirs)
+        ]
+    return raw_files
 
 
 RESAMPLE_LANCZOS = getattr(Image, "Resampling", Image).LANCZOS
 TAB_INNER_SIZE = (74, 74)
 TAB_PAD_X = 11
 TAB_CANVAS_SIZE = (TAB_INNER_SIZE[0] + TAB_PAD_X * 2, TAB_INNER_SIZE[1])  # 96x74
+RES320_INNER_SIZE = (300, 300)
+RES320_PAD = 10
+RES320_CANVAS_SIZE = (
+    RES320_INNER_SIZE[0] + RES320_PAD * 2,
+    RES320_INNER_SIZE[1] + RES320_PAD * 2,
+)  # 320x320
+MAIN_SIZE = (240, 240)
 
 
 def resize_for_tab(image: Image.Image) -> Image.Image:
@@ -706,6 +725,14 @@ def resize_for_tab(image: Image.Image) -> Image.Image:
     resized = image.resize(TAB_INNER_SIZE, resample=RESAMPLE_LANCZOS)
     canvas = Image.new("RGBA", TAB_CANVAS_SIZE, (0, 0, 0, 0))
     canvas.paste(resized, (TAB_PAD_X, 0))
+    return canvas
+
+
+def resize_for_320(image: Image.Image) -> Image.Image:
+    """將圖片縮放為 300x300px，並於上下左右各加上 10px 透明邊界成為 320x320px。"""
+    resized = image.resize(RES320_INNER_SIZE, resample=RESAMPLE_LANCZOS)
+    canvas = Image.new("RGBA", RES320_CANVAS_SIZE, (0, 0, 0, 0))
+    canvas.paste(resized, (RES320_PAD, RES320_PAD))
     return canvas
 
 
@@ -717,7 +744,7 @@ def process_folder(
     erode: int = 0,
     defringe: int = 0,
     fill_holes: bool = False,
-    resize_to: tuple[int, int] | None = None,
+    resize_mode: str | None = None,
     suffix: str = "_transparent",
     overwrite: bool = False,
     recursive: bool = False,
@@ -734,6 +761,7 @@ def process_folder(
         recursive=recursive,
         suffix=suffix,
         overwrite=overwrite,
+        resize_mode=resize_mode,
     )
 
     if not png_files:
@@ -741,7 +769,12 @@ def process_folder(
         return 0 if jpg_failed == 0 else 1
 
     holes_info = ", fill_holes=True" if fill_holes else ""
-    resize_info = f", resize={resize_to[0]}x{resize_to[1]}" if resize_to else ""
+    if resize_mode == "res180":
+        resize_info = ", resize=180x180"
+    elif resize_mode == "res320":
+        resize_info = ", resize=320x320(300+10px)"
+    else:
+        resize_info = ""
     print(
         f"找到 {len(png_files)} 個 PNG 圖檔，開始處理"
         f"（threshold={threshold}, connectivity={connectivity}, seeds={seed_mode}, "
@@ -758,7 +791,7 @@ def process_folder(
         try:
             with Image.open(png_path) as img:
                 orig_size = img.size
-                result, changed_pixels = flood_fill_black_to_transparent(
+                base_result, changed_pixels = flood_fill_black_to_transparent(
                     img,
                     threshold=threshold,
                     connectivity=connectivity,
@@ -767,25 +800,44 @@ def process_folder(
                     defringe=defringe,
                     fill_holes=fill_holes,
                 )
-                is_tab_special = (
-                    resize_to == (180, 180) and png_path.name.lower() == "tab.png"
-                )
-                if is_tab_special:
-                    result = resize_for_tab(result)
-                elif resize_to is not None:
-                    result = result.resize(resize_to, resample=RESAMPLE_LANCZOS)
+                is_tab = png_path.name.lower() == "tab.png"
+                main_output_path: Path | None = None
+
+                if resize_mode == "res180":
+                    if is_tab:
+                        result = resize_for_tab(base_result)
+                        size_note = (
+                            f", {orig_size[0]}x{orig_size[1]} -> "
+                            f"{result.size[0]}x{result.size[1]} (Tab 74x74 + 左右各 11px 透明)"
+                        )
+                    else:
+                        result = base_result.resize((180, 180), resample=RESAMPLE_LANCZOS)
+                        size_note = (
+                            f", {orig_size[0]}x{orig_size[1]} -> "
+                            f"{result.size[0]}x{result.size[1]}"
+                        )
+                elif resize_mode == "res320":
+                    if is_tab:
+                        result = resize_for_tab(base_result)
+                        main_img = base_result.resize(MAIN_SIZE, resample=RESAMPLE_LANCZOS)
+                        main_output_path = png_path.with_name("Main.png")
+                        main_img.save(main_output_path, format="PNG")
+                        size_note = (
+                            f", {orig_size[0]}x{orig_size[1]} -> "
+                            f"{result.size[0]}x{result.size[1]} (Tab 74x74 + 左右各 11px 透明)"
+                            f" 並另存 {main_output_path.name} ({MAIN_SIZE[0]}x{MAIN_SIZE[1]})"
+                        )
+                    else:
+                        result = resize_for_320(base_result)
+                        size_note = (
+                            f", {orig_size[0]}x{orig_size[1]} -> "
+                            f"{result.size[0]}x{result.size[1]} (300x300 + 四周各 10px 透明)"
+                        )
+                else:
+                    result = base_result
+                    size_note = ""
+
                 result.save(output_path, format="PNG")
-            if is_tab_special:
-                size_note = (
-                    f", {orig_size[0]}x{orig_size[1]} -> "
-                    f"{result.size[0]}x{result.size[1]} (Tab 74x74 + 左右各 11px 透明)"
-                )
-            elif resize_to is not None:
-                size_note = (
-                    f", {orig_size[0]}x{orig_size[1]} -> {result.size[0]}x{result.size[1]}"
-                )
-            else:
-                size_note = ""
             print(
                 f"[{index}/{len(png_files)}] {png_path.name} -> {output_path.name}"
                 f"（已處理 {changed_pixels:,} 個像素{size_note}）"
@@ -856,10 +908,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="邊緣去黑邊柔化的處理像素寬度（預設：2；指定大於 0 的值會自動啟用 --defringe）",
     )
-    parser.add_argument(
+    res_group = parser.add_mutually_exclusive_group()
+    res_group.add_argument(
         "--res180",
         action="store_true",
-        help="去背後將輸出圖片解析度轉換為 180x180px（若檔名為 Tab.png 則縮為 74x74px 並左右各加 11px 透明成為 96x74px）",
+        help="去背後將輸出圖片解析度轉換為 180x180px（Tab.png 轉為 74x74px + 左右各 11px 透明 = 96x74px；不可與 --res320 併用）",
+    )
+    res_group.add_argument(
+        "--res320",
+        action="store_true",
+        help="去背後將輸出圖片縮為 300x300px 並四周各加 10px 透明成為 320x320px（Tab.png 轉為 96x74px 並另產出 240x240px 的 Main.png；不可與 --res180 併用）",
     )
     parser.add_argument(
         "-s",
@@ -889,6 +947,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         args.defringe_px = args.defringe_radius
     else:
         args.defringe_px = 2 if args.defringe else 0
+    if args.res180:
+        args.resize_mode = "res180"
+    elif args.res320:
+        args.resize_mode = "res320"
+    else:
+        args.resize_mode = None
     return args
 
 
@@ -902,7 +966,7 @@ def main(argv: list[str] | None = None) -> int:
         erode=args.erode,
         defringe=args.defringe_px,
         fill_holes=args.fill_holes,
-        resize_to=(180, 180) if args.res180 else None,
+        resize_mode=args.resize_mode,
         suffix=args.suffix,
         overwrite=args.overwrite,
         recursive=args.recursive,
