@@ -16,13 +16,31 @@
   - 一般 PNG 縮放為 `300x300px`，並於上下左右各補 `10px` 透明邊界成為 `320x320px`。
   - 檔名為 `Tab.png`（不分大小寫）時，產出 `96x74px`（`74x74px`＋左右各 `11px` 透明），並同時利用去背後的 `Tab` 原圖另存 `240x240px` 的 `Main.png`。
 
-## 安裝相依套件
+## 環境需求與安裝
+
+支援 **macOS**、**Windows** 與 **Linux**，需安裝 **Python 3.9+**（建議 3.10 以上）與 **Git**。
+
+### macOS / Linux
 
 ```bash
+git clone https://github.com/azun0214/alphacreate.git
+cd alphacreate
 pip3 install -r requirements.txt
 ```
 
+### Windows（PowerShell / CMD）
+
+> 安裝 Python 時請記得勾選 **Add Python to PATH**。Windows 環境通常使用 `python`（或 `py`）與 `pip`。
+
+```powershell
+git clone https://github.com/azun0214/alphacreate.git
+cd alphacreate
+pip install -r requirements.txt
+```
+
 ## 使用方式
+
+### macOS / Linux
 
 ```bash
 # 基本用法：輸出 <原檔名>_transparent.png 於同一資料夾
@@ -39,6 +57,24 @@ python3 black_to_transparent.py /path/to/png_folder --threshold 20 --fill-holes 
 
 # 直接覆蓋原檔並遞迴處理子資料夾
 python3 black_to_transparent.py /path/to/png_folder --overwrite -r
+```
+
+### Windows（PowerShell / CMD）
+
+> 資料夾路徑若包含空白或中文，請以雙引號 `""` 包起來。
+
+```powershell
+# 基本用法：輸出 <原檔名>_transparent.png 於同一資料夾
+python black_to_transparent.py "C:\Users\你的名字\Desktop\images"
+
+# LINE 表情貼常用組合（180x180 + Tab.png 96x74）
+python black_to_transparent.py "C:\Users\你的名字\Desktop\images" --fill-holes --defringe --res180
+
+# LINE 貼圖常用組合（320x320 + Tab.png 96x74 + Main.png 240x240）
+python black_to_transparent.py "C:\Users\你的名字\Desktop\images" --fill-holes --defringe --res320
+
+# 直接覆蓋原檔並遞迴處理子資料夾
+python black_to_transparent.py "C:\Users\你的名字\Desktop\images" --overwrite -r
 ```
 
 ## 主要參數

@@ -800,44 +800,46 @@ def process_folder(
                     defringe=defringe,
                     fill_holes=fill_holes,
                 )
-                is_tab = png_path.name.lower() == "tab.png"
-                main_output_path: Path | None = None
 
-                if resize_mode == "res180":
-                    if is_tab:
-                        result = resize_for_tab(base_result)
-                        size_note = (
-                            f", {orig_size[0]}x{orig_size[1]} -> "
-                            f"{result.size[0]}x{result.size[1]} (Tab 74x74 + 左右各 11px 透明)"
-                        )
-                    else:
-                        result = base_result.resize((180, 180), resample=RESAMPLE_LANCZOS)
-                        size_note = (
-                            f", {orig_size[0]}x{orig_size[1]} -> "
-                            f"{result.size[0]}x{result.size[1]}"
-                        )
-                elif resize_mode == "res320":
-                    if is_tab:
-                        result = resize_for_tab(base_result)
-                        main_img = base_result.resize(MAIN_SIZE, resample=RESAMPLE_LANCZOS)
-                        main_output_path = png_path.with_name("Main.png")
-                        main_img.save(main_output_path, format="PNG")
-                        size_note = (
-                            f", {orig_size[0]}x{orig_size[1]} -> "
-                            f"{result.size[0]}x{result.size[1]} (Tab 74x74 + 左右各 11px 透明)"
-                            f" 並另存 {main_output_path.name} ({MAIN_SIZE[0]}x{MAIN_SIZE[1]})"
-                        )
-                    else:
-                        result = resize_for_320(base_result)
-                        size_note = (
-                            f", {orig_size[0]}x{orig_size[1]} -> "
-                            f"{result.size[0]}x{result.size[1]} (300x300 + 四周各 10px 透明)"
-                        )
+            # 在 with 區塊外存檔，確保原檔控制代碼已關閉（避免 Windows --overwrite 檔案鎖定）
+            is_tab = png_path.name.lower() == "tab.png"
+            main_output_path: Path | None = None
+
+            if resize_mode == "res180":
+                if is_tab:
+                    result = resize_for_tab(base_result)
+                    size_note = (
+                        f", {orig_size[0]}x{orig_size[1]} -> "
+                        f"{result.size[0]}x{result.size[1]} (Tab 74x74 + 左右各 11px 透明)"
+                    )
                 else:
-                    result = base_result
-                    size_note = ""
+                    result = base_result.resize((180, 180), resample=RESAMPLE_LANCZOS)
+                    size_note = (
+                        f", {orig_size[0]}x{orig_size[1]} -> "
+                        f"{result.size[0]}x{result.size[1]}"
+                    )
+            elif resize_mode == "res320":
+                if is_tab:
+                    result = resize_for_tab(base_result)
+                    main_img = base_result.resize(MAIN_SIZE, resample=RESAMPLE_LANCZOS)
+                    main_output_path = png_path.with_name("Main.png")
+                    main_img.save(main_output_path, format="PNG")
+                    size_note = (
+                        f", {orig_size[0]}x{orig_size[1]} -> "
+                        f"{result.size[0]}x{result.size[1]} (Tab 74x74 + 左右各 11px 透明)"
+                        f" 並另存 {main_output_path.name} ({MAIN_SIZE[0]}x{MAIN_SIZE[1]})"
+                    )
+                else:
+                    result = resize_for_320(base_result)
+                    size_note = (
+                        f", {orig_size[0]}x{orig_size[1]} -> "
+                        f"{result.size[0]}x{result.size[1]} (300x300 + 四周各 10px 透明)"
+                    )
+            else:
+                result = base_result
+                size_note = ""
 
-                result.save(output_path, format="PNG")
+            result.save(output_path, format="PNG")
             print(
                 f"[{index}/{len(png_files)}] {png_path.name} -> {output_path.name}"
                 f"（已處理 {changed_pixels:,} 個像素{size_note}）"
