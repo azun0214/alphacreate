@@ -1,0 +1,52 @@
+# alphacreate
+
+批次將 PNG 圖檔中的黑色背景利用 Flood Fill 轉換為透明，並輸出至同一資料夾的 Python 工具。
+
+## 功能特色
+
+- **BFS Flood Fill 去背**：從圖片四邊（或四角）往內擴散移除相連黑色背景，保留主體內部黑色細節。
+- **封閉空洞清除（`--fill-holes`）**：自動偵測貼紙外框主色，清除手臂、耳朵等處被外框圍住的封閉黑洞，並透過色偏比對避免誤傷眼白中的瞳孔、頭髮、嘴巴與領帶。
+- **邊緣去黑邊柔化（`--defringe`）**：針對透明交界處的反鋸齒像素進行色彩還原（Color Decontamination），消除黑邊並保留平滑半透明邊緣。
+- **邊緣內縮（`--erode`）**：去背後沿透明邊界往內收縮指定像素數。
+- **LINE 表情貼解析度轉換（`--res180`）**：
+  - 一般 PNG 縮放為 `180x180px`（Lanczos 高品質縮放）。
+  - 檔名為 `Tab.png`（不分大小寫）時，自動縮放為 `74x74px` 並於左右各補 `11px` 透明邊界成為 `96x74px`。
+
+## 安裝相依套件
+
+```bash
+pip3 install -r requirements.txt
+```
+
+## 使用方式
+
+```bash
+# 基本用法：輸出 <原檔名>_transparent.png 於同一資料夾
+python3 black_to_transparent.py /path/to/png_folder
+
+# 貼紙去背常用組合（清除封閉空洞 + 去黑邊柔化 + 轉 180x180 / Tab.png 96x74）
+python3 black_to_transparent.py /path/to/png_folder --fill-holes --defringe --res180
+
+# 搭配邊緣內縮 1px 與自訂黑色容許值
+python3 black_to_transparent.py /path/to/png_folder --threshold 20 --fill-holes --erode 1 --defringe --res180
+
+# 直接覆蓋原檔並遞迴處理子資料夾
+python3 black_to_transparent.py /path/to/png_folder --overwrite -r
+```
+
+## 主要參數
+
+| 參數 | 預設值 | 說明 |
+| --- | --- | --- |
+| `folder` | `.` | 要批次處理的資料夾路徑 |
+| `-t, --threshold` | `15` | 黑色判定容許值（`0`～`255`） |
+| `-c, --connectivity` | `4` | Flood Fill 連通方向（`4` 或 `8`） |
+| `--seeds` | `edges` | 起始點位置（`edges` 或 `corners`） |
+| `--fill-holes` | 關閉 | 清除被貼紙外框包圍的封閉黑色空洞 |
+| `--erode` | `0` | 去背後沿透明交界處往內收縮的像素數 |
+| `--defringe` | 關閉 | 啟用邊緣去黑邊柔化（預設寬度 2px） |
+| `--defringe-radius` | `2` | 自訂去黑邊柔化寬度（像素） |
+| `--res180` | 關閉 | 縮放為 `180x180px`（`Tab.png` 轉為 `96x74px`） |
+| `-s, --suffix` | `_transparent` | 輸出檔名後綴 |
+| `--overwrite` | 關閉 | 直接覆蓋原始 PNG |
+| `-r, --recursive` | 關閉 | 遞迴處理子資料夾 |
