@@ -84,7 +84,7 @@ python black_to_transparent.py "C:\Users\你的名字\Desktop\images" --overwrit
 | `folder` | `.` | 要批次處理的資料夾路徑 |
 | `-t, --threshold` | `15` | 黑色判定容許值（`0`～`255`） |
 | `-c, --connectivity` | `4` | Flood Fill 連通方向（`4` 或 `8`） |
-| `--seeds` | `edges` | 起始點位置（`edges` 或 `corners`） |
+| `--seeds` | `corners` | 起始點位置（`corners` 四角［預設，避免底邊衣物黑線被滲入］、`top-sides` 上左右三邊或 `edges` 四邊） |
 | `--fill-holes` | 關閉 | 清除被貼紙外框包圍的封閉黑色空洞 |
 | `--erode` | `0` | 去背後沿透明交界處往內收縮的像素數 |
 | `--defringe` | 關閉 | 啟用邊緣去黑邊柔化（預設寬度 2px） |

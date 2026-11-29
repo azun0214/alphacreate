@@ -465,7 +465,7 @@ def flood_fill_black_to_transparent(
     image: Image.Image,
     threshold: int = 15,
     connectivity: int = 4,
-    seed_mode: str = "edges",
+    seed_mode: str = "corners",
     erode: int = 0,
     defringe: int = 0,
     fill_holes: bool = False,
@@ -476,7 +476,7 @@ def flood_fill_black_to_transparent(
         image: 來源 PIL Image。
         threshold: 黑色容許門檻值 (0-255)。當 R, G, B 皆 <= threshold 時視為黑色。
         connectivity: 連通方式，4（上下左右）或 8（含斜角）。
-        seed_mode: 起始種子點模式，"edges"（四條邊界）或 "corners"（四個角落）。
+        seed_mode: 起始種子點模式，"corners"（四個角落，預設）、"top-sides"（上左右三邊）或 "edges"（四條邊界）。
         erode: 去背後沿透明交界處往內收縮的像素數（預設 0 表示不收縮）。
         defringe: 去背後對交界處往內執行去黑邊柔化的像素寬度（預設 0 表示關閉）。
         fill_holes: 是否自動偵測並移除被貼紙外框包圍的內部封閉黑色空洞。
@@ -517,6 +517,13 @@ def flood_fill_black_to_transparent(
             (width - 1, height - 1),
         ):
             try_seed(x, y)
+    elif seed_mode == "top-sides":
+        # 從上、左、右三邊尋找黑色像素（排除底邊，避免半身像底部衣服／領帶黑線被滲入）
+        for x in range(width):
+            try_seed(x, 0)
+        for y in range(1, height):
+            try_seed(0, y)
+            try_seed(width - 1, y)
     else:
         # 從四條邊界尋找黑色像素作為 Flood Fill 起始點
         for x in range(width):
@@ -740,7 +747,7 @@ def process_folder(
     folder: Path,
     threshold: int = 15,
     connectivity: int = 4,
-    seed_mode: str = "edges",
+    seed_mode: str = "corners",
     erode: int = 0,
     defringe: int = 0,
     fill_holes: bool = False,
@@ -884,9 +891,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--seeds",
-        choices=("edges", "corners"),
-        default="edges",
-        help="Flood Fill 起始點位置：edges（四邊）或 corners（四角）（預設：edges）",
+        choices=("corners", "top-sides", "edges"),
+        default="corners",
+        help="Flood Fill 起始點位置：corners（四角，預設，避免半身像底邊衣物黑線被滲入）、top-sides（上左右三邊）或 edges（四邊）",
     )
     parser.add_argument(
         "--fill-holes",
