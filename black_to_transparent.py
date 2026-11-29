@@ -17,7 +17,7 @@ from pathlib import Path
 import sys
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageOps
 except ImportError:
     print(
         "錯誤：找不到 Pillow 套件，請先安裝：pip install -r requirements.txt（或 pip install Pillow）",
@@ -636,6 +636,45 @@ def flood_fill_black_to_transparent(
     return result, changed_count
 
 
+JPG_EXTENSIONS = {".jpg", ".jpeg"}
+
+
+def convert_jpg_files_to_png(folder: Path, recursive: bool) -> tuple[int, int]:
+    """在流程最一開始將資料夾內所有 .jpg / .jpeg 檔案轉存為同名 .png 檔案。
+
+    Returns:
+        (轉換成功數, 轉換失敗數)
+    """
+    iterator = folder.rglob("*") if recursive else folder.iterdir()
+    jpg_files = [
+        path
+        for path in sorted(iterator)
+        if path.is_file() and path.suffix.lower() in JPG_EXTENSIONS
+    ]
+    if not jpg_files:
+        return 0, 0
+
+    print(f"找到 {len(jpg_files)} 個 JPG 圖檔，先轉換為 PNG...")
+    converted = 0
+    failed = 0
+    for index, jpg_path in enumerate(jpg_files, start=1):
+        png_path = jpg_path.with_suffix(".png")
+        try:
+            with Image.open(jpg_path) as img:
+                transposed = ImageOps.exif_transpose(img)
+                transposed.save(png_path, format="PNG")
+            converted += 1
+            print(f"[JPG->PNG {index}/{len(jpg_files)}] {jpg_path.name} -> {png_path.name}")
+        except Exception as exc:
+            failed += 1
+            print(
+                f"[JPG->PNG {index}/{len(jpg_files)}] 轉換失敗 {jpg_path}: {exc}",
+                file=sys.stderr,
+            )
+
+    return converted, failed
+
+
 def collect_png_files(
     folder: Path,
     recursive: bool,
@@ -683,10 +722,12 @@ def process_folder(
     overwrite: bool = False,
     recursive: bool = False,
 ) -> int:
-    """批次處理資料夾內的 PNG 圖檔，並將結果輸出於原檔案同一資料夾。"""
+    """批次處理資料夾內的圖檔（若有 JPG 先轉為 PNG），並將去背結果輸出於原檔案同一資料夾。"""
     if not folder.exists() or not folder.is_dir():
         print(f"錯誤：資料夾不存在或不是有效的資料夾：{folder}", file=sys.stderr)
         return 1
+
+    _, jpg_failed = convert_jpg_files_to_png(folder=folder, recursive=recursive)
 
     png_files = collect_png_files(
         folder=folder,
@@ -697,7 +738,7 @@ def process_folder(
 
     if not png_files:
         print(f"在 {folder} 中找不到可處理的 PNG 圖檔。")
-        return 0
+        return 0 if jpg_failed == 0 else 1
 
     holes_info = ", fill_holes=True" if fill_holes else ""
     resize_info = f", resize={resize_to[0]}x{resize_to[1]}" if resize_to else ""
@@ -758,7 +799,7 @@ def process_folder(
 
     succeeded = len(png_files) - failed
     print(f"處理完成：成功 {succeeded} 個，失敗 {failed} 個。")
-    return 0 if failed == 0 else 1
+    return 0 if (failed == 0 and jpg_failed == 0) else 1
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
